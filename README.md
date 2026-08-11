@@ -43,3 +43,15 @@ npm run dev
 ## Setup for using Customer Account API (`/account` section)
 
 Follow step 1 and 2 of <https://shopify.dev/docs/custom-storefronts/building-with-the-customer-account-api/hydrogen#step-1-set-up-a-public-domain-for-local-development>
+
+## Branching and deploys
+
+- `main` — default branch. Protected: PRs required, CI (typecheck/lint/build) must pass, no direct pushes or force-pushes.
+- `production` — mirrors what's live on Oxygen. Oxygen's GitHub integration deploys this branch to production. It only moves via a `main` → `production` PR — nobody commits to it directly.
+- Feature branches (`feat/…`, `fix/…`) — cut from `main`, short-lived, opened as a PR back into `main`. Oxygen auto-builds a preview deployment for every PR branch, so reviewers can click through a live preview instead of just reading the diff.
+
+**Shipping a change:**
+
+1. Branch off `main`, open a PR, get it reviewed (using the Oxygen preview link) and merged once CI passes.
+2. When ready to release, open a `main` → `production` PR. Merging it triggers the Oxygen production deployment.
+3. Tag the merge commit (e.g. `v2026.08.11`) so rollback is just re-pointing `production` at the previous tag.
