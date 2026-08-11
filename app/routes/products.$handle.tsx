@@ -53,8 +53,10 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
     storefront.query(PRODUCT_QUERY, {
       variables: {handle, selectedOptions: getSelectedProductOptions(request)},
     }),
-    // Editorial content for this product, synced/joined by Shopify handle
-    sanity.query(SANITY_PRODUCT_QUERY, {handle}),
+    // Editorial content for this product, synced/joined by Shopify handle.
+    // useCdn: false bypasses Sanity's API CDN, which is eventually consistent
+    // and can take up to ~30s to reflect a Studio edit — too slow for product content.
+    sanity.query(SANITY_PRODUCT_QUERY, {handle}, {useCdn: false}),
   ]);
 
   if (!product?.id) {
