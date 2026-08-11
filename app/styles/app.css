@@ -643,3 +643,65 @@ button.reset:hover:not(:has(> *)) {
   gap: 0.75rem;
   flex-wrap: wrap;
 }
+
+/*
+* --------------------------------------------------
+* components/sanity - editorial content from Sanity
+* --------------------------------------------------
+*/
+.sanity-hero {
+  text-align: center;
+  padding: 2rem 1rem;
+}
+
+.sanity-hero img {
+  width: 100%;
+  height: auto;
+}
+
+.sanity-accordion-group {
+  border-bottom: 1px solid #d1d5db;
+  padding: 0.75rem 0;
+}
+
+.sanity-accordion-group summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.sanity-callout {
+  background: #f4f4f4;
+  border-radius: 4px;
+  padding: 1rem;
+  margin: 1rem 0;
+  text-align: center;
+}
+
+.sanity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.5rem;
+  margin: 1.5rem 0;
+}
+
+.sanity-grid-item img {
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.5rem;
+}
+
+.sanity-instagram {
+  display: inline-block;
+  margin: 1rem 0;
+}
+
+.sanity-image img {
+  width: 100%;
+  height: auto;
+}
+
+.sanity-modules {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}

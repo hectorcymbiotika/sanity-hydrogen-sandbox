@@ -1,4 +1,7 @@
 import {Analytics, getShopAnalytics, useNonce} from '@shopify/hydrogen';
+import {Sanity} from 'hydrogen-sanity';
+import {usePreviewMode} from 'hydrogen-sanity/preview';
+import {VisualEditing} from 'hydrogen-sanity/visual-editing';
 import {
   Outlet,
   useRouteError,
@@ -144,6 +147,7 @@ function loadDeferredData({context}: Route.LoaderArgs) {
 
 export function Layout({children}: {children?: React.ReactNode}) {
   const nonce = useNonce();
+  const previewMode = usePreviewMode();
 
   return (
     <html lang="en">
@@ -158,6 +162,8 @@ export function Layout({children}: {children?: React.ReactNode}) {
       </head>
       <body>
         {children}
+        {previewMode ? <VisualEditing action="/api/preview" /> : null}
+        <Sanity nonce={nonce} />
         <ScrollRestoration nonce={nonce} />
         <Scripts nonce={nonce} />
       </body>

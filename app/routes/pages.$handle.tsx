@@ -1,9 +1,15 @@
 import {useLoaderData} from 'react-router';
 import type {Route} from './+types/pages.$handle';
+import {defineQuery} from 'groq';
+import {Query} from 'hydrogen-sanity';
+import {Hero} from '~/components/sanity/Hero';
+import {SanityPortableText} from '~/components/sanity/PortableText';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
+import {HERO_PROJECTION, PORTABLE_TEXT_PROJECTION} from '~/lib/sanity/queries';
 
 export const meta: Route.MetaFunction = ({data}) => {
-  return [{title: `Hydrogen | ${data?.page.title ?? ''}`}];
+  const title = data?.sanityPage?.title ?? data?.shopifyPage?.title ?? '';
+  return [{title: `Hydrogen | ${title}`}];
 };
 
 export async function loader(args: Route.LoaderArgs) {
@@ -19,29 +25,36 @@ export async function loader(args: Route.LoaderArgs) {
 /**
  * Load data necessary for rendering content above the fold. This is the critical data
  * needed to render the page. If it's unavailable, the whole page should 400 or 500 error.
+ *
+ * A page can be authored either as a Shopify Online Store page or as a Sanity `page`
+ * document. Sanity is preferred when both exist for the same handle.
  */
 async function loadCriticalData({context, request, params}: Route.LoaderArgs) {
-  if (!params.handle) {
+  const {handle} = params;
+
+  if (!handle) {
     throw new Error('Missing page handle');
   }
 
-  const [{page}] = await Promise.all([
+  const [{page: shopifyPage}, sanityPage] = await Promise.all([
     context.storefront.query(PAGE_QUERY, {
-      variables: {
-        handle: params.handle,
-      },
+      variables: {handle},
     }),
-    // Add other queries here, so that they are loaded in parallel
+    context.sanity.query(SANITY_PAGE_QUERY, {handle}),
   ]);
 
-  if (!page) {
+  if (!shopifyPage && !sanityPage) {
     throw new Response('Not Found', {status: 404});
   }
 
-  redirectIfHandleIsLocalized(request, {handle: params.handle, data: page});
+  if (shopifyPage) {
+    redirectIfHandleIsLocalized(request, {handle, data: shopifyPage});
+  }
 
   return {
-    page,
+    handle,
+    shopifyPage,
+    sanityPage,
   };
 }
 
@@ -55,14 +68,48 @@ function loadDeferredData({context}: Route.LoaderArgs) {
 }
 
 export default function Page() {
-  const {page} = useLoaderData<typeof loader>();
+  const {handle, shopifyPage, sanityPage} = useLoaderData<typeof loader>();
+
+  if (sanityPage) {
+    return (
+      <div className="page">
+        <Query
+          query={SANITY_PAGE_QUERY}
+          params={{handle}}
+          options={{initial: sanityPage}}
+        >
+          {(data) =>
+            data && (
+              <>
+                {data.showHero ? (
+                  <Hero hero={data.hero} />
+                ) : (
+                  <header>
+                    <h1>{data.title}</h1>
+                  </header>
+                )}
+                <main>
+                  <SanityPortableText value={data.body} />
+                </main>
+              </>
+            )
+          }
+        </Query>
+      </div>
+    );
+  }
+
+  if (!shopifyPage) {
+    // Unreachable: the loader 404s unless one of shopifyPage/sanityPage is set.
+    return null;
+  }
 
   return (
     <div className="page">
       <header>
-        <h1>{page.title}</h1>
+        <h1>{shopifyPage.title}</h1>
       </header>
-      <main dangerouslySetInnerHTML={{__html: page.body}} />
+      <main dangerouslySetInnerHTML={{__html: shopifyPage.body}} />
     </div>
   );
 }
@@ -86,3 +133,12 @@ const PAGE_QUERY = `#graphql
     }
   }
 ` as const;
+
+const SANITY_PAGE_QUERY = defineQuery(
+  `*[_type == "page" && slug.current == $handle][0]{
+    title,
+    showHero,
+    ${HERO_PROJECTION},
+    "body": body${PORTABLE_TEXT_PROJECTION}
+  }`,
+);

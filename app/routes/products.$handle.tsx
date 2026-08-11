@@ -8,10 +8,14 @@ import {
   getAdjacentAndFirstAvailableVariants,
   useSelectedOptionInUrlParam,
 } from '@shopify/hydrogen';
+import {defineQuery} from 'groq';
+import {Query} from 'hydrogen-sanity';
 import {ProductPrice} from '~/components/ProductPrice';
 import {ProductImage} from '~/components/ProductImage';
 import {ProductForm} from '~/components/ProductForm';
+import {SanityPortableText} from '~/components/sanity/PortableText';
 import {redirectIfHandleIsLocalized} from '~/lib/redirect';
+import {PORTABLE_TEXT_PROJECTION} from '~/lib/sanity/queries';
 
 export const meta: Route.MetaFunction = ({data}) => {
   return [
@@ -39,17 +43,18 @@ export async function loader(args: Route.LoaderArgs) {
  */
 async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
   const {handle} = params;
-  const {storefront} = context;
+  const {storefront, sanity} = context;
 
   if (!handle) {
     throw new Error('Expected product handle to be defined');
   }
 
-  const [{product}] = await Promise.all([
+  const [{product}, sanityProduct] = await Promise.all([
     storefront.query(PRODUCT_QUERY, {
       variables: {handle, selectedOptions: getSelectedProductOptions(request)},
     }),
-    // Add other queries here, so that they are loaded in parallel
+    // Editorial content for this product, synced/joined by Shopify handle
+    sanity.query(SANITY_PRODUCT_QUERY, {handle}),
   ]);
 
   if (!product?.id) {
@@ -61,6 +66,7 @@ async function loadCriticalData({context, params, request}: Route.LoaderArgs) {
 
   return {
     product,
+    sanityProduct,
   };
 }
 
@@ -77,7 +83,7 @@ function loadDeferredData({context, params}: Route.LoaderArgs) {
 }
 
 export default function Product() {
-  const {product} = useLoaderData<typeof loader>();
+  const {product, sanityProduct} = useLoaderData<typeof loader>();
 
   // Optimistically selects a variant with given available variant information
   const selectedVariant = useOptimisticVariant(
@@ -119,6 +125,13 @@ export default function Product() {
         <br />
         <div dangerouslySetInnerHTML={{__html: descriptionHtml}} />
         <br />
+        <Query
+          query={SANITY_PRODUCT_QUERY}
+          params={{handle: product.handle}}
+          options={{initial: sanityProduct}}
+        >
+          {(data) => <SanityPortableText value={data?.body} />}
+        </Query>
       </div>
       <Analytics.ProductView
         data={{
@@ -230,3 +243,8 @@ const PRODUCT_QUERY = `#graphql
   }
   ${PRODUCT_FRAGMENT}
 ` as const;
+
+// Joins to the Sanity `product` document synced from this same Shopify product via Sanity Connect.
+const SANITY_PRODUCT_QUERY = defineQuery(
+  `*[_type == "product" && store.slug.current == $handle][0]{ "body": body${PORTABLE_TEXT_PROJECTION} }`,
+);

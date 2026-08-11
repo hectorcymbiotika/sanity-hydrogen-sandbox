@@ -14,20 +14,33 @@ export default async function handleRequest(
   reactRouterContext: EntryContext,
   context: HydrogenRouterContextProvider,
 ) {
+  const {sanity} = context;
+  const previewEnabled = Boolean(sanity.preview?.enabled);
+
   const {nonce, header, NonceProvider} = createContentSecurityPolicy({
     shop: {
       checkoutDomain: context.env.PUBLIC_CHECKOUT_DOMAIN,
       storeDomain: context.env.PUBLIC_STORE_DOMAIN,
     },
+    frameAncestors: previewEnabled ? ['http://localhost:3333'] : [],
+    connectSrc: [
+      "'self'",
+      `https://${context.env.SANITY_PROJECT_ID}.api.sanity.io`,
+      `wss://${context.env.SANITY_PROJECT_ID}.api.sanity.io`,
+    ],
   });
+
+  const {SanityProvider} = sanity;
 
   const body = await renderToReadableStream(
     <NonceProvider>
-      <ServerRouter
-        context={reactRouterContext}
-        url={request.url}
-        nonce={nonce}
-      />
+      <SanityProvider>
+        <ServerRouter
+          context={reactRouterContext}
+          url={request.url}
+          nonce={nonce}
+        />
+      </SanityProvider>
     </NonceProvider>,
     {
       nonce,
