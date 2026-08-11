@@ -1,4 +1,4 @@
-import {useImageUrl} from 'hydrogen-sanity';
+import {useImageUrlBuilder} from 'hydrogen-sanity';
 import type {SanityImageSource} from '@sanity/image-url';
 
 export function SanityImage({
@@ -16,9 +16,11 @@ export function SanityImage({
   className?: string;
   loading?: 'lazy' | 'eager';
 }) {
+  const imageUrlBuilder = useImageUrlBuilder();
+
   if (!image) return null;
 
-  let builder = useImageUrl(image).width(width).auto('format');
+  let builder = imageUrlBuilder.image(image).width(width).auto('format');
   if (height) builder = builder.height(height);
 
   return (
