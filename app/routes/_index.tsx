@@ -2,12 +2,17 @@ import {Await, useLoaderData, Link} from 'react-router';
 import type {Route} from './+types/_index';
 import {Suspense} from 'react';
 import {Image} from '@shopify/hydrogen';
+import {defineQuery} from 'groq';
+import {Query} from 'hydrogen-sanity';
 import type {
   FeaturedCollectionFragment,
   RecommendedProductsQuery,
 } from 'storefrontapi.generated';
 import {ProductItem} from '~/components/ProductItem';
 import {MockShopNotice} from '~/components/MockShopNotice';
+import {Hero} from '~/components/sanity/Hero';
+import {Modules} from '~/components/sanity/Modules';
+import {HERO_PROJECTION, MODULE_PROJECTION} from '~/lib/sanity/queries';
 
 export const meta: Route.MetaFunction = () => {
   return [{title: 'Hydrogen | Home'}];
@@ -28,14 +33,15 @@ export async function loader(args: Route.LoaderArgs) {
  * needed to render the page. If it's unavailable, the whole page should 400 or 500 error.
  */
 async function loadCriticalData({context}: Route.LoaderArgs) {
-  const [{collections}] = await Promise.all([
+  const [{collections}, sanityHome] = await Promise.all([
     context.storefront.query(FEATURED_COLLECTION_QUERY),
-    // Add other queries here, so that they are loaded in parallel
+    context.sanity.query(SANITY_HOME_QUERY),
   ]);
 
   return {
     isShopLinked: Boolean(context.env.PUBLIC_STORE_DOMAIN),
     featuredCollection: collections.nodes[0],
+    sanityHome,
   };
 }
 
@@ -63,6 +69,17 @@ export default function Homepage() {
   return (
     <div className="home">
       {data.isShopLinked ? null : <MockShopNotice />}
+      <Query
+        query={SANITY_HOME_QUERY}
+        options={{initial: data.sanityHome}}
+      >
+        {(home) => (
+          <>
+            <Hero hero={home?.hero} />
+            <Modules modules={home?.modules} />
+          </>
+        )}
+      </Query>
       <FeaturedCollection collection={data.featuredCollection} />
       <RecommendedProducts products={data.recommendedProducts} />
     </div>
@@ -175,3 +192,13 @@ const RECOMMENDED_PRODUCTS_QUERY = `#graphql
     }
   }
 ` as const;
+
+const SANITY_HOME_QUERY = defineQuery(
+  `*[_type == "home"][0]{
+    ${HERO_PROJECTION},
+    "modules": modules[]{
+      ...,
+      ${MODULE_PROJECTION}
+    }
+  }`,
+);
